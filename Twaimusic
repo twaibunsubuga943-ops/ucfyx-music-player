@@ -1,0 +1,214 @@
+import os
+import random
+from kivy.app import App
+from kivy.core.audio import SoundLoader
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.label import Label
+from kivy.uix.slider import Slider
+from kivy.utils import get_color_from_hex
+from kivy.core.window import Window
+
+Window.clearcolor = get_color_from_hex("#08000F")
+
+
+class MusicPlayer(App):
+
+    def build(self):
+        self.songs = []
+        self.current = 0
+        self.sound = None
+        self.shuffle = False
+
+        root = BoxLayout(
+            orientation="vertical",
+            padding=20,
+            spacing=15
+        )
+
+        title = Label(
+            text="[b]UCFYX MUSIC PLAYER[/b]",
+            markup=True,
+            font_size=28,
+            color=(0.7, 0.2, 1, 1),
+            size_hint_y=None,
+            height=70
+        )
+        root.add_widget(title)
+
+        self.song_label = Label(
+            text="Welcome to UCFYX",
+            font_size=22
+        )
+        root.add_widget(self.song_label)
+
+        self.status = Label(text="Select your music")
+        root.add_widget(self.status)
+
+        self.playlist = Label(
+            text="Your Playlist",
+            size_hint_y=None,
+            height=40
+        )
+        root.add_widget(self.playlist)
+
+        controls = BoxLayout(
+            size_hint_y=None,
+            height=65,
+            spacing=8
+        )
+
+        controls.add_widget(Button(
+            text="PREVIOUS",
+            on_press=self.previous
+        ))
+
+        controls.add_widget(Button(
+            text="PLAY",
+            background_color=(0.5, 0, 1, 1),
+            on_press=self.play
+        ))
+
+        controls.add_widget(Button(
+            text="PAUSE",
+            on_press=self.pause
+        ))
+
+        controls.add_widget(Button(
+            text="NEXT",
+            on_press=self.next
+        ))
+
+        root.add_widget(controls)
+
+        self.volume = Slider(
+            min=0,
+            max=1,
+            value=0.7,
+            size_hint_y=None,
+            height=50
+        )
+        self.volume.bind(value=self.set_volume)
+        root.add_widget(self.volume)
+
+        buttons = BoxLayout(
+            size_hint_y=None,
+            height=60,
+            spacing=10
+        )
+
+        buttons.add_widget(Button(
+            text="LOAD MUSIC",
+            on_press=self.load_music
+        ))
+
+        buttons.add_widget(Button(
+            text="SHUFFLE",
+            on_press=self.toggle_shuffle
+        ))
+
+        root.add_widget(buttons)
+
+        self.load_music(None)
+
+        return root
+
+    def load_music(self, instance):
+        folder = "/storage/emulated/0/Music"
+
+        self.songs = []
+
+        if os.path.exists(folder):
+            self.songs = [
+                os.path.join(folder, f)
+                for f in os.listdir(folder)
+                if f.lower().endswith(
+                    (".mp3", ".wav", ".ogg")
+                )
+            ]
+
+        if self.songs:
+            self.current = 0
+            self.update_song()
+            self.status.text = (
+                str(len(self.songs)) + " songs found"
+            )
+        else:
+            self.song_label.text = "No music found"
+            self.status.text = "Put songs in your Music folder"
+
+    def update_song(self):
+        if self.songs:
+            name = os.path.basename(
+                self.songs[self.current]
+            )
+            self.song_label.text = name
+            self.playlist.text = (
+                "Track " + str(self.current + 1)
+                + " of " + str(len(self.songs))
+            )
+
+    def play(self, instance):
+        if not self.songs:
+            self.load_music(None)
+
+        if not self.songs:
+            return
+
+        if self.sound:
+            self.sound.stop()
+
+        self.sound = SoundLoader.load(
+            self.songs[self.current]
+        )
+
+        if self.sound:
+            self.sound.volume = self.volume.value
+            self.sound.play()
+            self.status.text = "Now playing"
+        else:
+            self.status.text = "Unable to play this song"
+
+        self.update_song()
+
+    def pause(self, instance):
+        if self.sound:
+            if self.sound.state == "play":
+                self.sound.stop()
+                self.status.text = "Stopped"
+
+    def next(self, instance):
+        if self.songs:
+            if self.shuffle:
+                self.current = random.randrange(
+                    len(self.songs)
+                )
+            else:
+                self.current = (
+                    self.current + 1
+                ) % len(self.songs)
+
+            self.play(None)
+
+    def previous(self, instance):
+        if self.songs:
+            self.current = (
+                self.current - 1
+            ) % len(self.songs)
+
+            self.play(None)
+
+    def set_volume(self, instance, value):
+        if self.sound:
+            self.sound.volume = value
+
+    def toggle_shuffle(self, instance):
+        self.shuffle = not self.shuffle
+        self.status.text = (
+            "Shuffle ON" if self.shuffle
+            else "Shuffle OFF"
+        )
+
+
+if __name__ == "__main__":
+    MusicPlayer().run()
